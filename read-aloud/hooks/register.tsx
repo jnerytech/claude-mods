@@ -304,9 +304,10 @@ export const register: Register = (on, options) => {
     const shift = e.props.text.indexOf(r.text.trim()) - r.text.indexOf(r.text.trim())
     const span = r.word === null ? null : { start: r.word.start + shift, end: r.word.end + shift }
 
-    const { Box, Markdown, Text } = $.ui.resolve(e)
+    const { Box, Link, Markdown, Text } = $.ui.resolve(e)
     return (
-      <Box flexDirection="row">
+      // The engine draws a reply with a blank row above it.
+      <Box flexDirection="row" marginTop={1}>
         <Box width={2} flexShrink={0}>
           <Text>{e.props.isFirstOfReply ? '●' : ' '}</Text>
         </Box>
@@ -327,6 +328,12 @@ export const register: Register = (on, options) => {
                       <Text bold color={WORD_INK} backgroundColor={WORD_BACKGROUND}>
                         {seg.text}
                       </Text>
+                    ) : seg.href !== undefined ? (
+                      <Link href={seg.href}>
+                        <Text bold={seg.bold} italic={seg.italic}>
+                          {seg.text}
+                        </Text>
+                      </Link>
                     ) : (
                       <Text bold={seg.bold} italic={seg.italic} color={seg.code ? CODE_INK : undefined}>
                         {seg.text}

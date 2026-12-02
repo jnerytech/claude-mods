@@ -19,6 +19,8 @@ export type Seg = {
   bold?: boolean
   italic?: boolean
   code?: boolean
+  /** Inside a link: where it goes. */
+  href?: string
   /** The word being spoken. */
   isWord?: boolean
 }
@@ -31,13 +33,18 @@ export type Row =
 type Style = Omit<Seg, 'text'>
 
 const sameStyle = (a: Style, b: Style) =>
-  !!a.bold === !!b.bold && !!a.italic === !!b.italic && !!a.code === !!b.code && !!a.isWord === !!b.isWord
+  !!a.bold === !!b.bold &&
+  !!a.italic === !!b.italic &&
+  !!a.code === !!b.code &&
+  !!a.isWord === !!b.isWord &&
+  a.href === b.href
 
 function clean(s: Style): Style {
   const out: Style = {}
   if (s.bold) out.bold = true
   if (s.italic) out.italic = true
   if (s.code) out.code = true
+  if (s.href !== undefined) out.href = s.href
   if (s.isWord) out.isWord = true
   return out
 }
@@ -90,10 +97,21 @@ export function inlineSegments(line: string, lineStart: number, span: Span | nul
       continue
     }
     if (c === '[') {
-      const link = line.slice(i).match(/^\[([^\]]+)\]\([^)]*\)/)
+      const link = line.slice(i).match(/^\[([^\]]+)\]\(([^)\s]*)\)/)
       if (link) {
-        for (let k = 0; k < link[1]!.length; k++) put(link[1]![k]!, lineStart + i + 1 + k, { bold, italic })
+        const href = link[2]!
+        for (let k = 0; k < link[1]!.length; k++) put(link[1]![k]!, lineStart + i + 1 + k, { bold, italic, href })
         i += link[0].length
+        continue
+      }
+    }
+    // A bare URL is a link too, as GFM autolinks it; trailing punctuation is not part of it.
+    if ((c === 'h' || c === 'w') && (i === 0 || !/[\p{L}\p{N}]/u.test(line[i - 1]!))) {
+      const url = line.slice(i).match(/^(?:https?:\/\/|www\.)[^\s<]*[^\s<.,:;!?'")\]*_]/)
+      if (url) {
+        const href = url[0].startsWith('www.') ? `http://${url[0]}` : url[0]
+        for (let k = 0; k < url[0].length; k++) put(url[0][k]!, lineStart + i + k, { bold, italic, href })
+        i += url[0].length
         continue
       }
     }

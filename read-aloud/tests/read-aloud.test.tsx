@@ -96,6 +96,18 @@ test("engine spacing kept around the word's line", async () => {
   expect(nested[0]).toEqual({ kind: 'markdown', text: '## Título\nTexto aqui.\n- item' })
 })
 
+test('links keep their target, bare URLs included', async () => {
+  const line = 'Veja [o PR](https://github.com/x/y/pull/1) e https://example.com/a.'
+  const segs = inlineSegments(line, 0, null)
+  expect(segs).toEqual([
+    { text: 'Veja ' },
+    { text: 'o PR', href: 'https://github.com/x/y/pull/1' },
+    { text: ' e ' },
+    { text: 'https://example.com/a', href: 'https://example.com/a' },
+    { text: '.' },
+  ])
+})
+
 test('inline markdown in the highlighted line', async () => {
   const segs = inlineSegments('Rode `plugin validate` e [docs](https://x.y) em snake_case.', 0, { start: 6, end: 12 })
   expect(segs.map(s => s.text).join('')).toBe('Rode plugin validate e docs em snake_case.')
