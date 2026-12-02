@@ -1,0 +1,10 @@
+{
+  "name": "session-hud",
+  "version": "0.1.0",
+  "description": "A two-line HUD above the prompt: model, context bar with auto-compact marker, cost estimate, idle/working timer, turn counters and usage limits.",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "jnerytech"
+  },
+  "license": "MIT"
+}

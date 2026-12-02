@@ -1,0 +1,13 @@
+{
+  "name": "local-mods",
+  "description": "Claude Code mods by jnerytech",
+  "owner": {
+    "name": "jnerytech"
+  },
+  "plugins": [
+    {
+      "name": "session-hud",
+      "source": "./session-hud"
+    }
+  ]
+}
