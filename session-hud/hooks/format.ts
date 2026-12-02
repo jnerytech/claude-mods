@@ -46,12 +46,12 @@ export function fmtK(n: number): string {
   return n >= 1_000 ? `${Math.floor(n / 1_000)}k` : String(Math.max(0, Math.round(n)))
 }
 
-/** 42_000 → "42s", 300_000 → "5m", 3_900_000 → "1h05m". */
+/** 42_000 → "42s", 305_000 → "5m05s", 3_900_000 → "1h05m". */
 export function fmtDuration(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000))
   if (s < 60) return `${s}s`
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m`
+  if (m < 60) return `${m}m${String(s % 60).padStart(2, '0')}s`
   const h = Math.floor(m / 60)
   return `${h}h${String(m % 60).padStart(2, '0')}m`
 }

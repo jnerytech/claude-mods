@@ -36,7 +36,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     tick?.cancel()
-    tick = $.clock.every(5000, async () => {
+    tick = $.clock.every(1000, async () => {
       const t = await $.clock.now()
       await update($, now, () => t)
     })
@@ -86,7 +86,7 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e)
 
     const [s, c] = [await read($, stats), await read($, compact)]
-    await read($, now) // subscribe to the 5s tick
+    await read($, now) // subscribe to the 1s tick
     const [usage, model, id, t] = await Promise.all([
       $.session.usage(),
       $.session.model(),

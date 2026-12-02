@@ -5,7 +5,7 @@ A Claude Code mod that draws a two-line HUD above the prompt, in a rounded box:
 ```
 ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ✦ HUD claude-opus-5-5 │ ctx ███░░░░┃░░░░░░░░░░░░ 8% 84.1k/1.0M │ auto-compact ● on @245k · 160k left │ $1.23 est. │
-│ ◌ idle 2m │ session 1h05m │ turns 3 · tools 12 · out 4.5k · last 30s │ 5h 23% · 7d 41% │ id 315a683e │
+│ ◌ idle 2m14s │ session 1h05m │ turns 3 · tools 12 · out 4.5k · last 30s │ 5h 23% · 7d 41% │ id a1b2c3d4 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -17,7 +17,7 @@ A Claude Code mod that draws a two-line HUD above the prompt, in a rounded box:
 - session cost in USD, marked `est.` (a local estimate, not your bill)
 
 **Line 2**
-- `◌ idle Xm` since the last turn ended (yellow past 5 min) or `⚡ working Xs` during a turn, refreshed every 5 s
+- `◌ idle 2m14s` since the last turn ended (yellow past 5 min) or `⚡ working Xs` during a turn, refreshed every second
 - session duration; turns, tool calls, output tokens, last turn's duration
 - 5h / 7d usage limits when the account reports them
 - short session id

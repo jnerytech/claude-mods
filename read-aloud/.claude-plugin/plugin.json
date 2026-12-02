@@ -1,0 +1,54 @@
+{
+  "name": "read-aloud",
+  "version": "0.6.0",
+  "description": "Reads Claude's last answer aloud with a pluggable voice engine (Edge, Kokoro or your own), highlighting word by word.",
+  "author": {
+    "name": "jnerytech"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "engine": {
+      "type": "string",
+      "title": "Engine",
+      "description": "Voice engine: edge, kokoro or custom",
+      "default": "edge"
+    },
+    "voice": {
+      "type": "string",
+      "title": "Voice",
+      "description": "Voice of the engine (empty: the engine's default)",
+      "default": ""
+    },
+    "engineCommand": {
+      "type": "string",
+      "title": "Custom engine command",
+      "description": "Shell command that starts a custom engine (see scripts/engines/PROTOCOL.md)",
+      "default": ""
+    },
+    "speed": {
+      "type": "number",
+      "title": "Speed",
+      "description": "Speech speed (1 = normal)",
+      "default": 1.0
+    },
+    "pitch": {
+      "type": "string",
+      "title": "Pitch",
+      "description": "Voice pitch, e.g. -5Hz (lower) or +5Hz (higher)",
+      "default": "+0Hz"
+    },
+    "volume": {
+      "type": "string",
+      "title": "Volume",
+      "description": "Voice volume, e.g. +20% or -10%",
+      "default": "+0%"
+    },
+    "shortcut": {
+      "type": "string",
+      "title": "Shortcut",
+      "description": "Key that reads the last answer from the prompt, or stops a reading (e.g. alt+r, ctrl+shift+l)",
+      "default": "alt+r"
+    }
+  }
+}

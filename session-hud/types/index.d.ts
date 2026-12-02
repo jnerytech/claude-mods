@@ -23,7 +23,7 @@ declare module 'claude-code' {
     'session-hud': {
       stats: HudStats
       compact: HudCompact | null
-      /** Bumped by the 5s timer and by usage measurements so the band redraws. */
+      /** Bumped by the 1s timer and by usage measurements so the band redraws. */
       now: number
     }
   }

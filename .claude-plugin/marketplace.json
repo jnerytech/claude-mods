@@ -8,6 +8,10 @@
     {
       "name": "session-hud",
       "source": "./session-hud"
+    },
+    {
+      "name": "read-aloud",
+      "source": "./read-aloud"
     }
   ]
 }
