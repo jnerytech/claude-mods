@@ -20,7 +20,7 @@ test('formatters', async () => {
   expect(fmtTokens(512)).toBe('512')
   expect(fmtK(245_760)).toBe('245k')
   expect(fmtDuration(42_000)).toBe('42s')
-  expect(fmtDuration(5 * 60_000)).toBe('5m')
+  expect(fmtDuration(5 * 60_000 + 5_000)).toBe('5m05s')
   expect(fmtDuration(65 * 60_000)).toBe('1h05m')
   expect(fmtUsd(0.4234)).toBe('$0.42 est.')
   expect(tone(0.49)).toBe('success')
@@ -57,7 +57,7 @@ const BASE: HudInput = {
   now: 6 * 60_000,
   startedAt: 0,
   isWorking: false,
-  sessionId: '315a683e-22d5-4f36-8125-71c1f8363003',
+  sessionId: 'a1b2c3d4-0000-4000-8000-000000000000',
 }
 
 test('HUD lines: auto-compact on, idle past 5 min', async () => {
@@ -68,11 +68,11 @@ test('HUD lines: auto-compact on, idle past 5 min', async () => {
   expect(text(l1)).toContain('$1.23 est.')
   expect(text(l1)).toContain('┃')
   const idle = l2.find(s => s.text.startsWith('◌ idle'))
-  expect(idle?.text).toBe('◌ idle 6m')
+  expect(idle?.text).toBe('◌ idle 6m00s')
   expect(idle?.color).toBe('warning')
   expect(text(l2)).toContain('turns 3 · tools 12 · out 4.5k · last 30s')
   expect(l2.find(s => s.text === '7d 85%')?.color).toBe('error')
-  expect(text(l2)).toContain('id 315a683e')
+  expect(text(l2)).toContain('id a1b2c3d4')
 })
 
 test('HUD lines: auto-compact off, working, narrow terminal', async () => {
@@ -165,7 +165,7 @@ test('the band renders in a rounded box after a turn', async ($, on) => {
   expect(box?.props.borderStyle).toBe('round')
   expect(box?.props.borderColor).toBe('claude')
   expect((await ui.find({ type: 'Text', text: /auto-compact ● on @167k · 117k left/ }))).toBeTruthy()
-  expect((await ui.find({ type: 'Text', text: /turns 1 · tools 1 · out 1\.2k · last 1m/ }))).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /turns 1 · tools 1 · out 1\.2k · last 1m00s/ }))).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /id abcdef12/ }))).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /\$0\.50 est\./ }))).toBeTruthy()
   await ui.unmount()
