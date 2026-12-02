@@ -1,6 +1,6 @@
 {
   "name": "read-aloud",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Reads Claude's last answer aloud with a pluggable voice engine (Edge, Kokoro or your own), highlighting word by word.",
   "author": {
     "name": "jnerytech"

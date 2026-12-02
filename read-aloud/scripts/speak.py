@@ -4,11 +4,13 @@ Standard library only: the engine runs in its own process (and its own Python),
 spoken to over the protocol in scripts/engines/PROTOCOL.md.
 
 Reads JSON from stdin:
-  {"sentences": [...], "command": "<shell command that starts the engine>",
+  {"sentences": [...], "start": <first sentence to play, default 0>,
+   "command": "<shell command that starts the engine>",
    "env": {"READ_ALOUD_VOICE": "...", ...}}
 Writes one line per event to stdout:
   LOADING            engine started, loading its model
   READY              engine ready
+  WAIT <i>           sentence i is still being generated
   SAY <i>            sentence i starts playing
   WORD <i> <text>    word <text> of sentence i is being spoken now
   END                every sentence played
@@ -128,6 +130,7 @@ async def main():
 
     req = json.loads(sys.stdin.read())
     sentences = req["sentences"]
+    first = max(0, min(int(req.get("start", 0)), len(sentences)))
     tmp = tempfile.mkdtemp(prefix="read-aloud-")
 
     engine_proc = await asyncio.create_subprocess_shell(
@@ -160,11 +163,13 @@ async def main():
         if i < len(sentences) and i not in answers:
             answers[i] = await engine.request(i, sentences[i], os.path.join(tmp, f"{i}.wav"))
 
-    for i in range(AHEAD):
+    for i in range(first, first + AHEAD):
         await ask(i)
 
-    for i in range(len(sentences)):
+    for i in range(first, len(sentences)):
         await ask(i + AHEAD)
+        if not answers[i].done():
+            emit(f"WAIT {i}")
         try:
             msg = await answers.pop(i)
         except Exception as err:

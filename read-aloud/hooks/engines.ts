@@ -167,3 +167,43 @@ export function isShortcut(
     (!!e.shift === s.shift || e.key !== e.key.toLowerCase())
   )
 }
+
+/** The speeds the band's button steps through, 0.5 at a time. */
+export const SPEED_STEPS = [0.5, 1, 1.5, 2] as const
+
+/** One step faster (`by` 1) or slower (-1) from `speed`, held within 0.5 and 2. */
+export function stepSpeedBy(speed: number, by: 1 | -1): number {
+  const up = SPEED_STEPS.find(s => s > speed + 1e-9) ?? SPEED_STEPS.at(-1)!
+  const down = [...SPEED_STEPS].reverse().find(s => s < speed - 1e-9) ?? SPEED_STEPS[0]
+  return by === 1 ? up : down
+}
+
+/** What a key at the prompt does while a reading is on (playing or paused). */
+export type ReadingKey = 'prev' | 'next' | 'faster' | 'slower' | 'stop'
+
+/**
+ * alt+j and alt+l move a sentence (as j and l seek a video), alt+i and alt+d
+ * increase and decrease the speed, alt+s stops; anything else is not ours.
+ * Letters only: terminals keep alt+arrows, and alt with punctuation never
+ * reaches a key hook.
+ */
+export function readingKey(e: { key: string; ctrl?: true; meta?: true; shift?: true }): ReadingKey | null {
+  if (!e.meta || e.ctrl || e.shift) return null
+  switch (e.key) {
+    case 'j':
+      return 'prev'
+    case 'l':
+      return 'next'
+    case 'i':
+      return 'faster'
+    case 'd':
+      return 'slower'
+    case 's':
+      return 'stop'
+    default:
+      return null
+  }
+}
+
+/** A speed as the band shows it: 1×, 1.5×. */
+export const speedLabel = (speed: number) => `${String(Math.round(speed * 100) / 100)}×`

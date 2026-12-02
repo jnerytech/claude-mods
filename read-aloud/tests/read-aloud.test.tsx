@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { isShortcut, parseCommand, parseShortcut, parseTune, resolveEngine } from '../hooks/engines'
+import { isShortcut, parseCommand, parseShortcut, parseTune, readingKey, resolveEngine, speedLabel, stepSpeedBy } from '../hooks/engines'
 import { blocksOf, inlineSegments, layoutRows } from '../hooks/layout'
 import { findWord, plainLine, rateOf, respell, sentencesOf, splitSentences } from '../hooks/text'
 
@@ -167,6 +167,27 @@ test('shortcuts', async () => {
   expect(parseShortcut('hyper+r')).toBeNull()
 })
 
+test('speed steps 0.5 at a time, held within 0.5 and 2', async () => {
+  expect([0.5, 1, 1.5, 2].map(v => stepSpeedBy(v, 1))).toEqual([1, 1.5, 2, 2])
+  expect([0.5, 1, 1.5, 2].map(v => stepSpeedBy(v, -1))).toEqual([0.5, 0.5, 1, 1.5])
+  // a speed set by hand goes to the step beside it
+  expect(stepSpeedBy(1.15, 1)).toBe(1.5)
+  expect(stepSpeedBy(1.15, -1)).toBe(1)
+  expect(speedLabel(1.5)).toBe('1.5×')
+})
+
+test('the reading keys', async () => {
+  expect(readingKey({ key: 'j', meta: true })).toBe('prev')
+  expect(readingKey({ key: 'l', meta: true })).toBe('next')
+  expect(readingKey({ key: 'i', meta: true })).toBe('faster')
+  expect(readingKey({ key: 'd', meta: true })).toBe('slower')
+  expect(readingKey({ key: 's', meta: true })).toBe('stop')
+  // the arrows are the terminal's
+  expect(readingKey({ key: 'left', meta: true })).toBeNull()
+  expect(readingKey({ key: 'j' })).toBeNull()
+  expect(readingKey({ key: 'j', meta: true, ctrl: true })).toBeNull()
+})
+
 test('speed becomes an Edge rate', async () => {
   expect(rateOf(1)).toBe('+0%')
   expect(rateOf(1.25)).toBe('+25%')
@@ -208,7 +229,7 @@ test('the band offers play once there is an answer', OLD, async ($, on) => {
   })
 
   const ui = await $.ui.mount(BAND)
-  expect((await ui.find({ type: 'Button', key: 'play' }))?.text).toContain('▶ play')
+  expect(await ui.find({ type: 'Text', text: /alt\+r read the last answer aloud/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /edge · pt-BR-ThalitaMultilingual/ })).toBeTruthy()
   await ui.unmount()
 
@@ -230,7 +251,7 @@ test('while reading, the spoken word is drawn on a background', async ($, on) =>
   })
   on('state.get', (_, e) =>
     e.key === 'reading'
-      ? { value: { value: { text: REPLY, total: 4, current: 1, word: span, isLoaded: true }, version: 1 } }
+      ? { value: { value: { text: REPLY, total: 4, current: 1, word: span, isLoaded: true, isPaused: false, isWaiting: false }, version: 1 } }
       : e.key === 'engine'
         ? { value: { value: { name: 'edge', voice: 'pt-BR-ThalitaMultilingualNeural' }, version: 1 } }
         : { value: { value: REPLY, version: 1 } },
@@ -250,7 +271,7 @@ test('while reading, the spoken word is drawn on a background', async ($, on) =>
   await msg.unmount()
 
   const band = await $.ui.mount(BAND)
-  expect((await band.find({ type: 'Button', key: 'stop' }))?.text).toContain('■ stop')
+  expect(await band.find({ type: 'Text', text: /alt\+j\/l sentence · alt\+i\/d speed · alt\+s stop/ })).toBeTruthy()
   expect(await band.find({ type: 'Text', text: /reading 2\/4/ })).toBeTruthy()
   expect(await band.find({ type: 'Text', text: /“funciona”/ })).toBeTruthy()
   await band.unmount()

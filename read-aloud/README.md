@@ -3,11 +3,13 @@
 A Claude Code mod that reads Claude's last answer aloud, Portuguese and English mixed, and highlights each word as it is spoken.
 
 ```
-🔊 [ ▶ play ] read the last answer aloud · edge · pt-BR-ThalitaMultilingual
-🔊 [ ■ stop ] reading 3/12 · “deploy” · edge · pt-BR-ThalitaMultilingual
+🔊 alt+r read the last answer aloud · 1× · edge · pt-BR-ThalitaMultilingual
+🔊 ▶ reading 3/12 · “deploy” · 1.5× · edge · pt-BR-ThalitaMultilingual
+   alt+r pause · alt+j/l sentence · alt+i/d speed · alt+s stop
 ```
 
-- **▶ play / ■ stop** in a row above the prompt (click it, or focus the band with ctrl+x tab and press `p` / `s`)
+- shortcuts at the prompt: **alt+r** plays, pauses and goes on (the `shortcut` option changes the key); while a reading is on, **alt+j / alt+l** go a sentence back or ahead, **alt+i / alt+d** increase and decrease the speed by 0.5 (0.5× to 2×), **alt+s** stops. With no reading, those keys edit the prompt as usual
+- a resumed reading, a skip or a new speed goes on from the start of the sentence; a spinner shows while the audio is generated
 - `/read-aloud` reads the last answer, `/read-aloud stop` stops
 - the word being spoken is highlighted on a blue background inside the message itself; while reading, the message is drawn one row per source line, so the highlight moving from line to line never shifts the layout (code blocks and tables are skipped)
 - English terms the pt-BR voice would read as Portuguese (deploy, pull request, Speechify, …) are respelled for the voice only, from the dictionary in `hooks/pronunciations.ts`; add your own terms there and run `/reload-plugins`
