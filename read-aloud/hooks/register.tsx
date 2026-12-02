@@ -17,10 +17,13 @@ import {
   HELP,
   PRESETS,
   isShortcut,
+  readingKey,
+  stepSpeedBy,
   parseCommand,
   parseShortcut,
   parseTune,
   resolveEngine,
+  speedLabel,
 } from './engines'
 import { layoutRows } from './layout'
 import { PRONUNCIATIONS } from './pronunciations'
@@ -29,6 +32,24 @@ import { findWord, rateOf, respell, sameText, sentencesOf } from './text'
 const last = atom({ plugin: 'read-aloud', key: 'last' } as const, null)
 const reading = atom({ plugin: 'read-aloud', key: 'reading' } as const, null)
 const engineInUse = atom({ plugin: 'read-aloud', key: 'engine' } as const, null)
+const speedNow = atom({ plugin: 'read-aloud', key: 'speed' } as const, 1)
+const spin = atom({ plugin: 'read-aloud', key: 'spin' } as const, 0)
+
+/** The band's spinner, turning while audio is generated. */
+const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+let spinner: { cancel(): void } | null = null
+
+/** Turns the spinner while `isWaiting`, stops it otherwise. */
+function spinWhile($: EngineInterface, isWaiting: boolean): void {
+  if (!isWaiting) {
+    spinner?.cancel()
+    spinner = null
+  } else if (spinner === null) {
+    spinner = $.clock.every(100, async () => {
+      await update($, spin, n => (n + 1) % SPINNER.length)
+    })
+  }
+}
 
 type Speech = HookStream<ProcessSpawnChunk, ProcessSpawnResult>
 
@@ -70,15 +91,26 @@ async function showEngine($: EngineInterface, options: PluginOptions): Promise<v
   await update($, engineInUse, () => value)
 }
 
-async function stopReading($: EngineInterface): Promise<void> {
+/** Ends the helper, if one speaks, and leaves the reading as it is. */
+async function halt(): Promise<void> {
   const running = speech
   speech = null
   if (running) await running.return(undefined as never)
+}
+
+async function stopReading($: EngineInterface): Promise<void> {
+  await halt()
+  spinWhile($, false)
   await update($, reading, () => null)
 }
 
-async function startReading($: EngineInterface, text: string, options: PluginOptions): Promise<void> {
-  await stopReading($)
+/**
+ * Reads `text` from sentence `from`. Pause, skip and a new speed all come here:
+ * the helper plays a reading through, so a change ends it and starts another
+ * at the sentence in question.
+ */
+async function startReading($: EngineInterface, text: string, options: PluginOptions, from = 0): Promise<void> {
+  await halt()
   const sentences = sentencesOf(text)
   if (sentences.length === 0) {
     $.ui.toast('read-aloud: nothing to read in that answer')
@@ -94,7 +126,17 @@ async function startReading($: EngineInterface, text: string, options: PluginOpt
   const env = await $.process.hookEnv()
   const root = env.CLAUDE_PLUGIN_ROOT ?? ''
   const tuning = await tuningOf($, options)
-  const value: Reading = { text, total: sentences.length, current: -1, word: null, isLoaded: false }
+  const start = Math.max(0, Math.min(from, sentences.length - 1))
+  const value: Reading = {
+    text,
+    total: sentences.length,
+    current: start > 0 ? start : -1,
+    word: null,
+    isLoaded: false,
+    isPaused: false,
+    isWaiting: true,
+  }
+  spinWhile($, true)
   await update($, reading, () => value)
 
   // The orchestrator needs nothing but the standard library: the system python3.
@@ -102,6 +144,7 @@ async function startReading($: EngineInterface, text: string, options: PluginOpt
     argv: ['python3', '-I', `${root}/scripts/speak.py`],
     input: JSON.stringify({
       sentences: spoken.map(s => s.text),
+      start,
       command: resolved.command,
       env: {
         READ_ALOUD_ROOT: root,
@@ -114,7 +157,40 @@ async function startReading($: EngineInterface, text: string, options: PluginOpt
     }),
   })
   speech = child
-  void follow($, child, text, sentences, aliases)
+  void follow($, child, text, sentences, aliases, start)
+}
+
+/** Stops the sound and keeps the place: the highlight stays on the word. */
+async function pauseReading($: EngineInterface): Promise<void> {
+  await halt()
+  spinWhile($, false)
+  await update($, reading, r => (r === null ? null : { ...r, isPaused: true, isLoaded: true, isWaiting: false }))
+}
+
+/** Goes on from the start of the sentence it paused in. */
+async function resumeReading($: EngineInterface, options: PluginOptions): Promise<void> {
+  const r = await read($, reading)
+  if (r !== null) await startReading($, r.text, options, Math.max(0, r.current))
+}
+
+/** One sentence back or ahead; paused, it only moves the place. */
+async function skip($: EngineInterface, options: PluginOptions, by: number): Promise<void> {
+  const r = await read($, reading)
+  if (r === null) return
+  const to = Math.max(0, Math.min(Math.max(0, r.current) + by, r.total - 1))
+  if (r.isPaused) await update($, reading, x => (x === null ? null : { ...x, current: to, word: null }))
+  else await startReading($, r.text, options, to)
+}
+
+/** One speed step faster or slower, 0.5 to 2; a reading goes on at it from the sentence it is in. */
+async function stepSpeed($: EngineInterface, options: PluginOptions, by: 1 | -1): Promise<void> {
+  const before = (await tuningOf($, options)).speed
+  const speed = stepSpeedBy(before, by)
+  if (speed === before) return
+  await $.store.set('speed', String(speed))
+  await update($, speedNow, () => speed)
+  const r = await read($, reading)
+  if (r !== null && !r.isPaused) await startReading($, r.text, options, Math.max(0, r.current))
 }
 
 /** Moves the highlight as the helper reports each sentence and word; clears it at the end. */
@@ -124,9 +200,10 @@ async function follow(
   text: string,
   sentences: Sentence[],
   aliases: Record<string, string>,
+  from: number,
 ): Promise<void> {
   let buffer = ''
-  let cursor = 0
+  let cursor = sentences[from]?.start ?? 0
   try {
     for await (const chunk of child) {
       if (chunk.stream !== 'stdout') continue
@@ -138,11 +215,17 @@ async function follow(
         nl = buffer.indexOf('\n')
 
         const say = line.match(/^SAY (\d+)$/)
+        const wait = line.match(/^WAIT (\d+)$/)
         const word = line.match(/^WORD (\d+) (.+)$/)
         if (say) {
           const i = Number(say[1])
           cursor = sentences[i]?.start ?? cursor
-          await update($, reading, r => (r === null ? null : { ...r, current: i, word: null }))
+          spinWhile($, false)
+          await update($, reading, r => (r === null ? null : { ...r, current: i, word: null, isWaiting: false }))
+        } else if (wait) {
+          const i = Number(wait[1])
+          spinWhile($, true)
+          await update($, reading, r => (r === null ? null : { ...r, current: i, word: null, isWaiting: true }))
         } else if (word) {
           const s = sentences[Number(word[1])]
           if (s === undefined) continue
@@ -164,6 +247,7 @@ async function follow(
   } finally {
     if (speech === child) {
       speech = null
+      spinWhile($, false)
       await update($, reading, () => null)
     }
   }
@@ -177,6 +261,8 @@ export const register: Register = (on, options) => {
     // A reload ends the helper; a highlight left from before it is stale.
     await update($, reading, () => null)
     await showEngine($, options)
+    const speed = (await tuningOf($, options)).speed
+    await update($, speedNow, () => speed)
     await $.command.register({
       name: 'read-aloud',
       description: 'Read the last answer aloud · stop · use <engine> · voice <name> · status · help',
@@ -208,6 +294,7 @@ export const register: Register = (on, options) => {
         const parsed = parseTune(action.key, action.value)
         if ('error' in parsed) return { text: parsed.error }
         await $.store.set(action.key, parsed.value)
+        if (action.key === 'speed') await update($, speedNow, () => Number(parsed.value))
         return { text: `${action.key} ${parsed.value}. /read-aloud to hear it.` }
       }
       case 'use': {
@@ -237,12 +324,25 @@ export const register: Register = (on, options) => {
     }
   })
 
-  // The shortcut, from the prompt: reads the last answer, or stops a reading.
+  // The shortcut, from the prompt: plays the last answer, pauses, goes on.
   // A key hook answers within 50 ms, so the reading starts after it returns.
   on('ui.key', { component: 'Prompt' }, async ($, e, next) => {
+    const r = await read($, reading)
+    // While a reading is on, its keys are its; otherwise they go to the prompt.
+    const key = r === null ? null : readingKey(e)
+    if (key !== null) {
+      if (key === 'prev') void skip($, options, -1)
+      else if (key === 'next') void skip($, options, 1)
+      else if (key === 'faster') void stepSpeed($, options, 1)
+      else if (key === 'slower') void stepSpeed($, options, -1)
+      else void stopReading($)
+      return {}
+    }
     if (shortcut === null || !isShortcut(shortcut, e)) return next(e)
-    if (speech !== null) {
-      void stopReading($)
+    if (r !== null && r.isPaused) {
+      void resumeReading($, options)
+    } else if (r !== null) {
+      void pauseReading($)
     } else {
       const text = await read($, last)
       if (text === null) $.ui.toast('read-aloud: no answer to read yet')
@@ -263,18 +363,33 @@ export const register: Register = (on, options) => {
     const [r, text] = [await read($, reading), await read($, last)]
     if (e.props.hasSurvey || (r === null && text === null)) return next(e)
 
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const { Box, Text } = $.ui.resolve(e)
     const using = await read($, engineInUse)
     const voice = using === null ? '' : `${using.name} · ${using.voice.replace(/Neural$/, '') || 'default'}`
+    const speed = speedLabel(await read($, speedNow))
+    const play = shortcut === null ? '/read-aloud' : shortcut.label
     if (r !== null) {
+      const where = r.current < 0 ? '' : ` ${r.current + 1}/${r.total}`
+      const frame = SPINNER[(await read($, spin)) % SPINNER.length]
+      const status = r.isPaused
+        ? `❚❚ paused${where}`
+        : r.isWaiting
+          ? `${frame} ${r.isLoaded ? 'generating audio' : 'loading voice'}${where}`
+          : `▶ reading${where}`
       return (
-        <Box>
-          <Text color="claude">🔊 </Text>
-          <Button key="stop" hotkey="s" label="■ stop" onPress={() => stopReading($)} />
-          {shortcut === null ? null : <Text dimColor> {shortcut.label}</Text>}
+        <Box flexDirection="column">
+          <Box>
+            <Text color="claude">🔊 </Text>
+            <Text color={r.isWaiting ? 'claude' : undefined} bold={!r.isWaiting}>
+              {status}
+            </Text>
+            <Text dimColor>
+              {r.word === null ? '' : ` · “${r.text.slice(r.word.start, r.word.end)}”`} · {speed} · {voice}
+            </Text>
+          </Box>
           <Text dimColor>
-            {!r.isLoaded ? ' loading voice…' : r.current < 0 ? ' starting…' : ` reading ${r.current + 1}/${r.total}`}
-            {r.word === null ? '' : ` · “${r.text.slice(r.word.start, r.word.end)}”`} · {voice}
+            {'   '}
+            {play} {r.isPaused ? 'play' : 'pause'} · alt+j/l sentence · alt+i/d speed · alt+s stop
           </Text>
         </Box>
       )
@@ -282,14 +397,9 @@ export const register: Register = (on, options) => {
     return (
       <Box>
         <Text color="claude">🔊 </Text>
-        <Button
-          key="play"
-          hotkey="p"
-          label="▶ play"
-          onPress={() => (text === null ? undefined : startReading($, text, options))}
-        />
-        {shortcut === null ? null : <Text dimColor> {shortcut.label}</Text>}
-        <Text dimColor> read the last answer aloud · {voice}</Text>
+        <Text dimColor>
+          {play} read the last answer aloud · {speed} · {voice}
+        </Text>
       </Box>
     )
   })
